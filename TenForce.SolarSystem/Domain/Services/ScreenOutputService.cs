@@ -105,24 +105,26 @@ namespace TenForce.SolarSystem.Domain.Services
                 return;
             }
 
-            var columnSizes = new[] { 20, 30 };
+            var columnSizes = new[] { 20, 15, 18, 40 };
             var columnLabels = new[]
             {
-                OutputString.PlanetId, OutputString.PlanetMoonAverageGravity
+                OutputString.PlanetId, OutputString.TotalMoons, OutputString.MoonsWithData,
+                OutputString.PlanetMoonAverageGravity
             };
 
             ConsoleWriter.CreateHeader(columnLabels, columnSizes);
 
-            foreach(Planet planet in planets)
+            foreach (var planet in planets)
             {
-                if(planet.HasMoons())
-                {
-                    ConsoleWriter.CreateText(new string[] { $"{planet.Id}", $"{planet.AverageMoonGravity}" }, columnSizes);
-                }
-                else
-                {
-                    ConsoleWriter.CreateText(new string[] { $"{planet.Id}", $"-" }, columnSizes);
-                }
+                ConsoleWriter.CreateText(
+                    new[]
+                    {
+                        CultureInfoUtility.TextInfo.ToTitleCase(planet.Id),
+                        planet.Moons.Count.ToString(),
+                        planet.MoonsWithGravityCount.ToString(),
+                        planet.HasMoons() ? MeasurementFormatter.Gravity(planet.AverageMoonGravity) : "-"
+                    },
+                    columnSizes);
             }
 
             ConsoleWriter.CreateLine(columnSizes);
@@ -155,7 +157,7 @@ namespace TenForce.SolarSystem.Domain.Services
                         CultureInfoUtility.TextInfo.ToTitleCase(planet.Id),
                         planet.Moons.Count.ToString(),
                         planet.MoonsWithTemperatureCount.ToString(),
-                        TemperatureFormatter.Format(planet.AverageMoonTemperature)
+                        MeasurementFormatter.Temperature(planet.AverageMoonTemperature)
                     },
                     columnSizes);
             }

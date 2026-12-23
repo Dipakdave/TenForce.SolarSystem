@@ -11,5 +11,6 @@ namespace TenForce.SolarSystem.Constants
         public const string AllMoonsAndTheirMassFile = "AllMoonsAndTheirMass.csv";
         public const string AllPlanetsAndTheirMoonsFile = "AllPlanetsAndTheirMoons.csv";
         public const string AllPlanetsAndTheirAverageMoonTemperatureFile = "AllPlanetsAndTheirAverageMoonTemperature.csv";
+        public const string AllPlanetsAndTheirAverageMoonGravityFile = "AllPlanetsAndTheirAverageMoonGravity.csv";
     }
 }

@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using TenForce.SolarSystem.Configuration;
 using TenForce.SolarSystem.Constants;
 using TenForce.SolarSystem.Domain.DataTransferObjects;
@@ -17,7 +19,8 @@ namespace TenForce.SolarSystem.Tests
     {
         private const string OneMoon = @"{""bodies"":[{""id"":""lune"",""avgTemp"":250}]}";
 
-        private static HttpClientService CreateService(FakeHttpMessageHandler fake)
+        private static HttpClientService CreateService(FakeHttpMessageHandler fake,
+            ListLogger<TransientRetryHandler> retryLog = null, ListLogger<HttpClientService> clientLog = null)
         {
             var options = new SolarSystemApiOptions
             {
@@ -25,11 +28,13 @@ namespace TenForce.SolarSystem.Tests
                 RetryDelay = TimeSpan.FromMilliseconds(5),
                 AttemptTimeout = TimeSpan.FromMilliseconds(500)
             };
-            var pipeline = new TransientRetryHandler(options)
+            var pipeline = new TransientRetryHandler(options,
+                (ILogger<TransientRetryHandler>)retryLog ?? NullLogger<TransientRetryHandler>.Instance)
             {
                 InnerHandler = new BearerTokenHandler(options) { InnerHandler = fake }
             };
-            return new HttpClientService(new HttpClient(pipeline), options);
+            return new HttpClientService(new HttpClient(pipeline), options,
+                (ILogger<HttpClientService>)clientLog ?? NullLogger<HttpClientService>.Instance);
         }
 
         private static Task<System.Collections.Generic.IReadOnlyList<MoonDto>> Get(FakeHttpMessageHandler fake) =>
@@ -41,6 +46,7 @@ namespace TenForce.SolarSystem.Tests
         public void MoonQuery_SelectsMoonsByBodyType()
         {
             Assert.EndsWith("filter[]=bodyType,eq,Moon", UriPath.GetAllMoonsQueryParameters);
+            Assert.Contains(",gravity,", UriPath.GetAllMoonsQueryParameters, StringComparison.Ordinal);
         }
 
         // Field names in the data parameter are case sensitive.
@@ -123,6 +129,37 @@ namespace TenForce.SolarSystem.Tests
             Assert.Equal(2, fake.Requests.Count);
         }
 
+
+        [Fact]
+        public async Task TransientFailure_IsLoggedAsWarning_WithoutTheKey()
+        {
+            var retryLog = new ListLogger<TransientRetryHandler>();
+            var fake = new FakeHttpMessageHandler((_, attempt, _) => Task.FromResult(attempt == 1
+                ? FakeHttpMessageHandler.Json("", HttpStatusCode.BadGateway)
+                : FakeHttpMessageHandler.Json(OneMoon)));
+
+            await new MoonService(CreateService(fake, retryLog)).GetAllMoonsAsync();
+
+            var entry = Assert.Single(retryLog.Entries);
+            Assert.Equal(LogLevel.Warning, entry.Level);
+            Assert.Contains("502", entry.Message);
+            Assert.DoesNotContain("test-key", entry.Message);
+        }
+
+        [Fact]
+        public async Task RejectedKey_IsLoggedOnceAsWarning_WithoutTheKey()
+        {
+            var clientLog = new ListLogger<HttpClientService>();
+            var fake = FakeHttpMessageHandler.Returning(HttpStatusCode.Forbidden);
+
+            await Assert.ThrowsAsync<SolarSystemApiException>(
+                () => new MoonService(CreateService(fake, clientLog: clientLog)).GetAllMoonsAsync());
+
+            var entry = Assert.Single(clientLog.Entries);
+            Assert.Equal(LogLevel.Warning, entry.Level);
+            Assert.Contains("403", entry.Message);
+            Assert.DoesNotContain("test-key", entry.Message);
+        }
         [Fact]
         public async Task NetworkFailure_IsReportedAsUnreachable()
         {

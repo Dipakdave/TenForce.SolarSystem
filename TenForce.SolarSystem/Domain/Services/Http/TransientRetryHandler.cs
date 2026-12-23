@@ -3,18 +3,20 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using TenForce.SolarSystem.Configuration;
-using TenForce.SolarSystem.Utilities;
 
 namespace TenForce.SolarSystem.Domain.Services.Http
 {
     public class TransientRetryHandler : DelegatingHandler
     {
         private readonly SolarSystemApiOptions _options;
+        private readonly ILogger<TransientRetryHandler> _logger;
 
-        public TransientRetryHandler(SolarSystemApiOptions options)
+        public TransientRetryHandler(SolarSystemApiOptions options, ILogger<TransientRetryHandler> logger)
         {
             _options = options;
+            _logger = logger;
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(
@@ -35,12 +37,12 @@ namespace TenForce.SolarSystem.Domain.Services.Http
                         return response;
                     }
 
-                    Logger.Instance.Warn($"Transient response {(int)response.StatusCode}, retrying.");
+                    _logger.LogWarning("Transient response {StatusCode}, retrying.", (int)response.StatusCode);
                     response.Dispose();
                 }
                 catch (HttpRequestException exception) when (!isLastAttempt)
                 {
-                    Logger.Instance.Warn("Network failure, retrying.", exception);
+                    _logger.LogWarning(exception, "Network failure, retrying.");
                 }
                 // A cancellation the caller did not ask for is the attempt timeout expiring.
                 catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -50,7 +52,7 @@ namespace TenForce.SolarSystem.Domain.Services.Http
                         throw new TimeoutException("The request timed out.", exception);
                     }
 
-                    Logger.Instance.Warn("Request timed out, retrying.");
+                    _logger.LogWarning("Request timed out, retrying.");
                 }
 
                 await Task.Delay(_options.RetryDelay * (attempt + 1), cancellationToken);

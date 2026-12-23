@@ -10,7 +10,7 @@ namespace TenForce.SolarSystem.Constants
         public const string MoonId = "Moon's Id";
         public const string MoonMassExponent = "Moon's Mass Exponent";
         public const string MoonMassValue = "Moon's Mass Value";
-        public const string PlanetMoonAverageGravity = "The Planet's Average Moon Gravity";
+        public const string PlanetMoonAverageGravity = "The Planet's Average Moon Gravity (m/s2)";
         public const string PlanetMoonAverageTemperature = "Average Moon Temperature (K)";
         public const string MoonsWithData = "Moons With Data";
         public const string NotAvailable = "N/A";

@@ -12,6 +12,6 @@ namespace TenForce.SolarSystem.Constants
         // Filter on bodyType. A filter like aroundPlanet,gt,null is compared as text by the API
         // and silently skips the moons of Jupiter, Mars and Neptune.
         public const string GetAllMoonsQueryParameters = BodiesUri +
-            "?data=id,mass,massValue,massExponent,avgTemp,aroundPlanet,planet,rel&filter[]=bodyType,eq,Moon";
+            "?data=id,mass,massValue,massExponent,avgTemp,gravity,aroundPlanet,planet,rel&filter[]=bodyType,eq,Moon";
     }
 }

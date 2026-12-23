@@ -16,8 +16,8 @@ namespace TenForce.SolarSystem.Tests
             Moons = moonIds.Select(m => new MoonDto { Rel = $"https://example.test/rest/bodies/{m}" }).ToArray()
         };
 
-        private static MoonDto MoonOf(string parent, string id, double? temperature) =>
-            new() { Id = id, AroundPlanet = parent, AvgTemp = temperature };
+        private static MoonDto MoonOf(string parent, string id, double? temperature, double? gravity = null) =>
+            new() { Id = id, AroundPlanet = parent, AvgTemp = temperature, Gravity = gravity };
 
         private static Planet ProcessSingle(PlanetDto planet, params MoonDto[] moons) =>
             new SolarSystemDataProcessor().Process(new[] { planet }, moons).Planets.Single();
@@ -151,9 +151,55 @@ namespace TenForce.SolarSystem.Tests
         }
 
         [Fact]
-        public void AverageMoonGravity_KeepsItsExistingValue()
+        public void MultipleMoons_GravityIsAveraged()
         {
-            Assert.Equal(0.0f, ProcessSingle(PlanetWith("p", "a")).AverageMoonGravity);
+            var planet = ProcessSingle(PlanetWith("jupiter", "io", "europe", "ganymede"),
+                MoonOf("jupiter", "io", null, 1.79), MoonOf("jupiter", "europe", null, 1.31),
+                MoonOf("jupiter", "ganymede", null, 1.43));
+
+            Assert.Equal(1.51, planet.AverageMoonGravity.Value, 6);
+            Assert.Equal(3, planet.MoonsWithGravityCount);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(0d)]
+        [InlineData(-1d)]
+        public void UnknownGravity_IsExcludedFromSumAndCount(double? unknown)
+        {
+            var planet = ProcessSingle(PlanetWith("p", "a", "b", "c"),
+                MoonOf("p", "a", null, 1), MoonOf("p", "b", null, 2), MoonOf("p", "c", null, unknown));
+
+            Assert.Equal(1.5, planet.AverageMoonGravity);
+            Assert.Equal(2, planet.MoonsWithGravityCount);
+            Assert.Equal(3, planet.Moons.Count);
+        }
+
+        [Fact]
+        public void AllGravityMissing_AverageIsUnavailable()
+        {
+            var planet = ProcessSingle(PlanetWith("p", "a", "b"), MoonOf("p", "a", null), MoonOf("p", "b", null, 0));
+
+            Assert.True(planet.HasMoons());
+            Assert.Null(planet.AverageMoonGravity);
+            Assert.Equal(0, planet.MoonsWithGravityCount);
+        }
+
+        [Fact]
+        public void PlanetWithoutMoons_HasNoAverageGravity()
+        {
+            Assert.Null(ProcessSingle(new PlanetDto { Id = "venus" }).AverageMoonGravity);
+        }
+
+        [Fact]
+        public void Gravity_IsReadFromTheApiResponse()
+        {
+            const string json = @"{""bodies"":[{""id"":""lune"",""gravity"":1.62},{""id"":""s2004s12"",""gravity"":0}]}";
+
+            var moons = JsonConvert.DeserializeObject<JsonResult<MoonDto>>(json).Bodies;
+
+            Assert.Equal(1.62, new Moon(moons[0]).Gravity);
+            Assert.Null(new Moon(moons[1]).Gravity);
         }
     }
 }

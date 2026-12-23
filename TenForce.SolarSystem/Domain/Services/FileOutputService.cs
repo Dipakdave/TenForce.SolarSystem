@@ -35,6 +35,8 @@ namespace TenForce.SolarSystem.Domain.Services
             await WriteFileAsync(PathName.AllMoonsAndTheirMassFile, MoonsAndTheirMass(data.Moons), cancellationToken);
             await WriteFileAsync(PathName.AllPlanetsAndTheirAverageMoonTemperatureFile,
                 PlanetsAndTheirAverageMoonTemperature(data.Planets), cancellationToken);
+            await WriteFileAsync(PathName.AllPlanetsAndTheirAverageMoonGravityFile,
+                PlanetsAndTheirAverageMoonGravity(data.Planets), cancellationToken);
         }
 
         private static IEnumerable<string[]> PlanetsAndTheirMoons(IReadOnlyList<Planet> planets)
@@ -82,7 +84,25 @@ namespace TenForce.SolarSystem.Domain.Services
                 yield return new[]
                 {
                     Name(planet.Id), Number(planet.Moons.Count), Number(planet.MoonsWithTemperatureCount),
-                    TemperatureFormatter.Format(planet.AverageMoonTemperature)
+                    MeasurementFormatter.Temperature(planet.AverageMoonTemperature)
+                };
+            }
+        }
+
+        private static IEnumerable<string[]> PlanetsAndTheirAverageMoonGravity(IReadOnlyList<Planet> planets)
+        {
+            yield return new[]
+            {
+                OutputString.PlanetId, OutputString.TotalMoons, OutputString.MoonsWithData,
+                OutputString.PlanetMoonAverageGravity
+            };
+
+            foreach (var planet in planets.Where(planet => planet.HasMoons()))
+            {
+                yield return new[]
+                {
+                    Name(planet.Id), Number(planet.Moons.Count), Number(planet.MoonsWithGravityCount),
+                    MeasurementFormatter.Gravity(planet.AverageMoonGravity)
                 };
             }
         }

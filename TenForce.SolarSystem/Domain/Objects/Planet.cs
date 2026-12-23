@@ -11,10 +11,13 @@ namespace TenForce.SolarSystem.Domain.Objects
         public string Id { get; set; }
         public double SemiMajorAxis { get; set; }
         public ICollection<Moon> Moons { get; set; }
-        public float AverageMoonGravity
-        {
-            get => 0.0f;
-        }
+        /// <summary>
+        /// Mean of the known gravity values (m/s2) of this planet's moons, handled like the temperature:
+        /// moons without a value are left out, and the result is null when none of them has one.
+        /// </summary>
+        public double? AverageMoonGravity => Moons?.Average(moon => moon.Gravity);
+
+        public int MoonsWithGravityCount => Moons?.Count(moon => moon.Gravity.HasValue) ?? 0;
 
         /// <summary>
         /// Mean of the known temperatures (Kelvin) of this planet's moons. Moons without a known
