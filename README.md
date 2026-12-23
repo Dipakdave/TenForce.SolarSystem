@@ -3,14 +3,14 @@
 A .NET console application that reads planets and moons from the
 [Solar System OpenData API](https://api.le-systeme-solaire.net/en/) and shows, on screen and in CSV files:
 
-1. The average moon gravity per planet (existing list)
+1. The average moon gravity per planet (supplied list, now with real values)
 2. All moons and their mass (existing list)
 3. All planets and the moons that belong to them (existing list)
 4. **All planets with at least one moon, and the average temperature of their moons** (the extension)
 
 ## Technology
 
-C# on .NET 9, Newtonsoft.Json, log4net, `IHttpClientFactory`, xUnit.
+C# on .NET 9, Newtonsoft.Json, Microsoft.Extensions.Logging, `IHttpClientFactory`, xUnit.
 
 ## Getting started
 
@@ -63,6 +63,7 @@ The lists are printed to the console. CSV files are written to a `FileOutput` fo
 | `AllPlanetsAndTheirMoons.csv` | Planets and their moons, one row per moon |
 | `AllMoonsAndTheirMass.csv` | All moons with mass value and exponent |
 | `AllPlanetsAndTheirAverageMoonTemperature.csv` | Planets with moons: moon count, moons with data, average temperature |
+| `AllPlanetsAndTheirAverageMoonGravity.csv` | Planets with moons: moon count, moons with data, average gravity |
 
 ## API endpoints used
 
@@ -71,7 +72,7 @@ A run makes two requests to `GET /rest/bodies`:
 | Purpose | Filter | Fields used |
 |---|---|---|
 | Planets | `isPlanet,neq,false` | `id`, `semimajorAxis`, `moons` |
-| Moons | `bodyType,eq,Moon` | `id`, `mass`, `avgTemp`, `aroundPlanet` |
+| Moons | `bodyType,eq,Moon` | `id`, `mass`, `avgTemp`, `gravity`, `aroundPlanet` |
 
 > **Why most or all averages show `N/A`:** at the time of writing (December 2026) the API returns `avgTemp: 0`
 > for all 479 moons, so it holds no measured moon temperatures. `N/A` with `0` moons with data is the correct
@@ -95,7 +96,7 @@ Example: moons at 100 K, 200 K and unknown give an average of 150.00 K, based on
 - `Moon.AverageTemperature` (`double?`) holds the measurement. It is nullable because "not measured" and a real value must stay distinguishable.
 - `Planet.AverageMoonTemperature` (`double?`) is derived from the planet's own moons, which is where that knowledge already lives. `null` means unavailable; turning it into `N/A` is left to the output layer.
 - `MoonDto` gained `avgTemp` and `aroundPlanet` to read the value and the parent relationship.
-- `Planet.AverageMoonGravity` was a placeholder returning `0` in the supplied code. Gravity is outside this assignment, so it is unchanged.
+- `Planet.AverageMoonGravity` was a placeholder returning `0` in the supplied code. It now follows the same rule as the temperature: `Moon.Gravity` (`double?`) is left empty when the API sends `0` or less, and a planet without any gravity data shows `N/A`. The API only has gravity for 44 of the 479 moons, so the `Moons With Data` column matters here too.
 
 ### API interface changes
 
@@ -113,7 +114,7 @@ Example: moons at 100 K, 200 K and unknown give an average of 150.00 K, based on
 | Data objects | `Domain/DataTransferObjects`, `Domain/Objects` |
 | Data handling | `SolarSystemDataProcessor` |
 | Output | `ScreenOutputService`, `FileOutputService` |
-| Orchestration and progress messages | `Program` |
+| Orchestration and progress messages | `SolarSystemReportGenerator` (started by `Program`) |
 
 ### Changes to the supplied setup
 
@@ -121,7 +122,7 @@ Example: moons at 100 K, 200 K and unknown give an average of 150.00 K, based on
 
 - Fixed a compile error in `Program.cs` (doubled quotes in an interpolated string).
 - Retargeted from `net5.0`, which is out of support, to `net9.0`.
-- Upgraded log4net to 3.3.0, because 2.0.12 has a published vulnerability.
+- Replaced the static log4net logger with `ILogger` from `Microsoft.Extensions.Logging`, injected through the constructors like every other dependency. Warnings and failures go to the console, and the log4net package, which has published vulnerabilities, is gone.
 - Corrected the moon filter. The supplied `aroundPlanet,gt,null` is evaluated by the API as a string comparison,
   which returned 336 of 479 moons and left out all moons of Jupiter, Mars and Neptune.
 - Corrected the field name `semiMajorAxis` to `semimajorAxis`. The API is case sensitive here, so the axis was always shown as `0`.

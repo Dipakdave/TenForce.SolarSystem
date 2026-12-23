@@ -22,8 +22,8 @@ namespace TenForce.SolarSystem.Tests
                 {""moon"":""Deimos"",""rel"":""https://example.test/rest/bodies/deimos""}]}]}";
 
         private const string Moons = @"{""bodies"":[
-            {""id"":""phobos"",""avgTemp"":233,""aroundPlanet"":{""planet"":""mars""}},
-            {""id"":""deimos"",""avgTemp"":234,""aroundPlanet"":{""planet"":""mars""}}]}";
+            {""id"":""phobos"",""avgTemp"":233,""gravity"":0.0057,""aroundPlanet"":{""planet"":""mars""}},
+            {""id"":""deimos"",""avgTemp"":234,""gravity"":0.0031,""aroundPlanet"":{""planet"":""mars""}}]}";
 
         private static IConfiguration Configuration(string key, params (string Name, string Value)[] extra)
         {
@@ -42,7 +42,8 @@ namespace TenForce.SolarSystem.Tests
             using var console = new ConsoleCapture();
             var api = Api();
 
-            var exitCode = await Program.RunAsync(Configuration(Key), folder.Path, CancellationToken.None, () => api);
+            var exitCode = await new SolarSystemReportGenerator(Configuration(Key), folder.Path, () => api)
+                .RunAsync(CancellationToken.None);
 
             Assert.Equal(0, exitCode);
             Assert.Equal(2, api.Requests.Count);
@@ -63,6 +64,9 @@ namespace TenForce.SolarSystem.Tests
 
             Assert.Contains("Mars,2,2,233.50",
                 File.ReadAllLines(Path.Combine(folder.Path, PathName.AllPlanetsAndTheirAverageMoonTemperatureFile)));
+
+            Assert.Contains("Mars,2,2,0.0044",
+                File.ReadAllLines(Path.Combine(folder.Path, PathName.AllPlanetsAndTheirAverageMoonGravityFile)));
         }
 
         [Theory]
@@ -75,7 +79,8 @@ namespace TenForce.SolarSystem.Tests
             using var console = new ConsoleCapture();
             var api = Api();
 
-            var exitCode = await Program.RunAsync(Configuration(key), folder.Path, CancellationToken.None, () => api);
+            var exitCode = await new SolarSystemReportGenerator(Configuration(key), folder.Path, () => api)
+                .RunAsync(CancellationToken.None);
 
             Assert.Equal(1, exitCode);
             Assert.Empty(api.Requests);
@@ -89,7 +94,8 @@ namespace TenForce.SolarSystem.Tests
             using var console = new ConsoleCapture();
             var api = FakeHttpMessageHandler.Returning(HttpStatusCode.Unauthorized);
 
-            var exitCode = await Program.RunAsync(Configuration(Key), folder.Path, CancellationToken.None, () => api);
+            var exitCode = await new SolarSystemReportGenerator(Configuration(Key), folder.Path, () => api)
+                .RunAsync(CancellationToken.None);
 
             Assert.Equal(1, exitCode);
             Assert.Contains(ExceptionMessage.ApiKeyRejected, console.Text);
@@ -105,7 +111,8 @@ namespace TenForce.SolarSystem.Tests
             using var console = new ConsoleCapture();
             Directory.CreateDirectory(Path.Combine(folder.Path, PathName.AllPlanetsAndTheirMoonsFile));
 
-            var exitCode = await Program.RunAsync(Configuration(Key), folder.Path, CancellationToken.None, Api);
+            var exitCode = await new SolarSystemReportGenerator(Configuration(Key), folder.Path, Api)
+                .RunAsync(CancellationToken.None);
 
             Assert.Equal(1, exitCode);
             Assert.Contains(ExceptionMessage.FileOutputOperationFailed, console.Text);
@@ -121,7 +128,8 @@ namespace TenForce.SolarSystem.Tests
             using var folder = new TempFolder();
             using var console = new ConsoleCapture();
 
-            var exitCode = await Program.RunAsync(Configuration(Key, (name, value)), folder.Path, CancellationToken.None, Api);
+            var exitCode = await new SolarSystemReportGenerator(Configuration(Key, (name, value)), folder.Path, Api)
+                .RunAsync(CancellationToken.None);
 
             Assert.Equal(1, exitCode);
             Assert.Contains(message, console.Text);

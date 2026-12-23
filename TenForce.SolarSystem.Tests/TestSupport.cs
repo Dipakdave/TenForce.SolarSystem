@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 // Several tests redirect Console.Out, which is process-wide state.
@@ -36,6 +37,18 @@ namespace TenForce.SolarSystem.Tests
             Requests.Add((request.RequestUri, request.Headers.Authorization?.ToString()));
             return _respond(request, Requests.Count, cancellationToken);
         }
+    }
+
+    internal sealed class ListLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = new();
+
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception,
+            Func<TState, Exception, string> formatter) => Entries.Add((logLevel, formatter(state, exception)));
     }
 
     internal sealed class ConsoleCapture : IDisposable

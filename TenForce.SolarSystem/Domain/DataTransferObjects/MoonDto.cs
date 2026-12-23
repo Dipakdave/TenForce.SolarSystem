@@ -29,6 +29,9 @@ namespace TenForce.SolarSystem.Domain.DataTransferObjects
         // Mean temperature in Kelvin. Nullable, so that an absent value is not read as 0.
         [JsonProperty("avgTemp")] public double? AvgTemp { get; set; }
 
+        // Surface gravity in m/s2. Like avgTemp, the API uses 0 for a value it does not have.
+        [JsonProperty("gravity")] public double? Gravity { get; set; }
+
         [JsonProperty("aroundPlanet.planet")] public string AroundPlanet { get; set; }
         [JsonProperty("aroundPlanet.rel")] public string AroundPlanetRel { get; set; }
     }

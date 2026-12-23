@@ -6,12 +6,12 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using TenForce.SolarSystem.Configuration;
 using TenForce.SolarSystem.Constants;
 using TenForce.SolarSystem.Domain.DataTransferObjects.JsonObjects;
 using TenForce.SolarSystem.Domain.Exceptions;
-using TenForce.SolarSystem.Utilities;
 
 namespace TenForce.SolarSystem.Domain.Services
 {
@@ -20,11 +20,14 @@ namespace TenForce.SolarSystem.Domain.Services
     ///</summary>
     public class HttpClientService
     {
+        private readonly ILogger<HttpClientService> _logger;
+
         public HttpClient Client { get; }
 
-        public HttpClientService(HttpClient client, SolarSystemApiOptions options)
+        public HttpClientService(HttpClient client, SolarSystemApiOptions options, ILogger<HttpClientService> logger)
         {
             Client = client;
+            _logger = logger;
             Client.BaseAddress = options.BaseAddress;
             Client.DefaultRequestHeaders.Accept.Add(new
                 MediaTypeWithQualityHeaderValue(HttpClientSettings.JsonType));
@@ -44,7 +47,7 @@ namespace TenForce.SolarSystem.Domain.Services
                 using var response = await Client.GetAsync(requestUri, cancellationToken);
                 if (!response.IsSuccessStatusCode)
                 {
-                    Logger.Instance.Warn($"{LoggerMessage.GetRequestFailed}{(int)response.StatusCode}");
+                    _logger.LogWarning(LogMessage.GetRequestFailed, (int)response.StatusCode);
                     throw new SolarSystemApiException(DescribeFailure(response.StatusCode));
                 }
 

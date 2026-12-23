@@ -21,7 +21,7 @@ namespace TenForce.SolarSystem.Tests
             },
             new[]
             {
-                new MoonDto { Id = "lune", AroundPlanet = "terre", AvgTemp = 250.25, MassValue = 7.346f, MassExponent = 22 },
+                new MoonDto { Id = "lune", AroundPlanet = "terre", AvgTemp = 250.25, Gravity = 1.62, MassValue = 7.346f, MassExponent = 22 },
                 new MoonDto { Id = "phobos", AroundPlanet = "mars" }
             });
 
@@ -50,6 +50,19 @@ namespace TenForce.SolarSystem.Tests
             Assert.Contains(OutputString.NoPlanetsWithMoonsFound, console.Text);
         }
 
+
+        [Fact]
+        public void GravityList_ShowsAverageWhereKnownAndNotAvailableElsewhere()
+        {
+            using var console = new ConsoleCapture();
+
+            new ScreenOutputService().OutputAllPlanetsAndTheirAverageMoonGravityToConsole(SampleData().Planets);
+
+            Assert.Contains("1.6200", console.Text);
+            Assert.Contains("Terre", console.Text);
+            Assert.Contains("N/A", console.Text);
+            Assert.Contains("Venus", console.Text);
+        }
         [Fact]
         public void ExistingMassList_StillShowsMoonAndExponent()
         {
@@ -99,6 +112,14 @@ namespace TenForce.SolarSystem.Tests
 
             var masses = File.ReadAllLines(Path.Combine(folder.Path, PathName.AllMoonsAndTheirMassFile));
             Assert.Contains("Lune,22,7.346", masses);
+
+            var gravity = File.ReadAllLines(Path.Combine(folder.Path, PathName.AllPlanetsAndTheirAverageMoonGravityFile));
+            Assert.Equal(new[]
+            {
+                "Planet's Id,Total Moons,Moons With Data,The Planet's Average Moon Gravity (m/s2)",
+                "Terre,1,1,1.6200",
+                "Mars,1,0,N/A"
+            }, gravity);
 
             var moons = File.ReadAllLines(Path.Combine(folder.Path, PathName.AllPlanetsAndTheirMoonsFile));
             Assert.Contains("Venus,0,0,", moons);
